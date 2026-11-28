@@ -7,12 +7,11 @@ Run the build script from the repository root:
 
 ```bash
 ./build.sh --clean
-```can
 ## Usage
-
+```
+```
 ### CLI (`ultracalc-cli`)
 
-```bash
 ./bin/ultracalc-cli
 ```
 

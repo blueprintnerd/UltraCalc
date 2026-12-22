@@ -11,7 +11,6 @@ enum class ArchiveFormat {
 struct ExtensionMetadata {
     std::string name;
     std::string version;
-    std::string description;
     std::string entry_point;
     std::string extension_type;
     bool valid = false;

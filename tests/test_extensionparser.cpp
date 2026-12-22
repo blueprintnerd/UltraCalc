@@ -24,7 +24,7 @@ int main() {
     fs::create_directories(src_dir / "photos");
 
     const std::string valid_manifest =
-        "{\"name\":\"TestExtension\",\"version\":\"2.0.0\",\"description\":\"Test extension\",\"main\":\"layout/calc.json\"}";
+        "{\"name\":\"TestExtension\",\"version\":\"2.0.0\",\"main\":\"layout/calc.json\"}";
 
     {
         std::ofstream f(src_dir / "manifest.json");
@@ -60,7 +60,6 @@ int main() {
         "zf.close();\"";
     run_command(gen_cmd);
 
-    // Generate zip with incomplete manifest (missing required 'main' and 'description')
     std::string gen_invalid_cmd = "python3 -c \""
         "import zipfile; "
         "zf = zipfile.ZipFile('" + invalid_manifest_zip.string() + "', 'w'); "
@@ -119,7 +118,6 @@ int main() {
     assert(ret_err != 0);
     std::cout << "Test 4 passed." << std::endl;
 
-    // Test 5: validate_extension (valid, missing fields, missing manifest, path traversal)
     std::cout << "Running Test 5: validate_extension..." << std::endl;
     ExtensionMetadata meta;
     std::string err;
@@ -127,7 +125,6 @@ int main() {
     assert(meta.valid);
     assert(meta.name == "TestExtension");
     assert(meta.version == "2.0.0");
-    assert(meta.description == "Test extension");
     assert(meta.entry_point == "layout/calc.json");
 
     assert(!validate_extension(invalid_manifest_zip.string(), nullptr, &err));

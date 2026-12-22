@@ -27,6 +27,7 @@ std::string to_lower(const std::string& s) {
 
 int parse_strict_int(const std::string& s) {
     if (s.empty()) {
+        
         throw std::invalid_argument("Empty numeric operand");
     }
     size_t pos = 0;
@@ -113,7 +114,7 @@ void serve_html_file(const fs::path& html_path, const char* missing_msg, httplib
     res.set_content(content, "text/html; charset=utf-8");
 }
 
-} // namespace
+}
 
 int main(int argc, char* argv[]) {
     std::string host = "0.0.0.0";

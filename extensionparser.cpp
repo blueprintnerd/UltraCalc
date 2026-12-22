@@ -13,6 +13,8 @@
 #include <string>
 #include <vector>
 
+//TODO: Remove the description, all mentions
+
 namespace fs = std::filesystem;
 using json = nlohmann::json;
 
@@ -76,7 +78,7 @@ bool parse_manifest_json_content(const std::string& content, ExtensionMetadata& 
             return false;
         }
 
-        const char* required_fields[] = {"name", "version", "description", "main"};
+        const char* required_fields[] = {"name", "version", "main"};
         for (const char* field : required_fields) {
             if (!data.contains(field) || !data[field].is_string() || data[field].get<std::string>().empty()) {
                 error = std::string("Missing or empty required manifest field: '") + field + "'";
@@ -86,7 +88,6 @@ bool parse_manifest_json_content(const std::string& content, ExtensionMetadata& 
 
         meta.name = data["name"].get<std::string>();
         meta.version = data["version"].get<std::string>();
-        meta.description = data["description"].get<std::string>();
         meta.entry_point = data["main"].get<std::string>();
         if (data.contains("exttype") && data["exttype"].is_string()) {
             meta.extension_type = data["exttype"].get<std::string>();
@@ -398,7 +399,7 @@ int main(int argc, char* argv[]) {
         }
         for (const auto& ext : exts) {
             std::cout << ext.name << " v" << ext.version
-                      << " (main: " << ext.entry_point << ") - " << ext.description << "\n";
+                      << " (main: " << ext.entry_point << ") - " << "\n";
         }
         return 0;
     }

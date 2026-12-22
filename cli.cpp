@@ -123,12 +123,12 @@ int handle_ext_args(const std::vector<std::string>& args) {
         }
         auto exts = list_installed_extensions(target_dir);
         if (exts.empty()) {
-            std::cout << "No valid extensions installed.\n";
+            std::cout << "No extensions installed.\n";
             return 0;
         }
         for (const auto& ext : exts) {
             std::cout << ext.name << " v" << ext.version
-                      << " (main: " << ext.entry_point << ") - " << ext.description << "\n";
+                      << " (main: " << ext.entry_point << ") - " << "\n";
         }
         return 0;
     }
@@ -165,7 +165,7 @@ int handle_ext_args(const std::vector<std::string>& args) {
         }
         return install_extension(archive_file, dest_dir);
     }
-
+    
     std::cerr << "Error: unknown ext subcommand '" << args[0] << "'. Type 'ext help' for usage.\n";
     return 1;
 }

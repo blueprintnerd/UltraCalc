@@ -16,7 +16,7 @@ add_executable(ultracalc-cli cli.cpp math.cpp extensionparser.cpp)
 target_compile_definitions(ultracalc-cli PRIVATE EXTENSIONPARSER_NO_MAIN)
 target_include_directories(ultracalc-cli PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${THIRD_PARTY_INCLUDE_DIR})
 
-# 2. ultracalc-ext
+# 2j
 add_executable(ultracalc-ext extensionparser.cpp)
 target_include_directories(ultracalc-ext PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${THIRD_PARTY_INCLUDE_DIR})
 

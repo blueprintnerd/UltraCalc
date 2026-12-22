@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import os
 import shutil
 import subprocess
@@ -10,7 +9,6 @@ from PyQt6.QtWidgets import (
 
 
 def find_ultracalc_cli() -> str | None:
-    """Resolve the ultracalc-cli binary dynamically."""
     app_dir = os.path.dirname(os.path.abspath(__file__))
     candidates = [
         os.path.join(app_dir, "ultracalc-cli"),
@@ -43,7 +41,7 @@ class CalculatorApp(QMainWindow):
         self.lcd.setFixedHeight(60)
 
         self.input_field = QLineEdit()
-        self.input_field.setPlaceholderText("Enter an equation (e.g. 12 + 5 or add 12, 5)")
+        self.input_field.setPlaceholderText("UltraCalcW")
         self.input_field.returnPressed.connect(self.calculate)
 
         button_layout = QHBoxLayout()
@@ -86,7 +84,7 @@ class CalculatorApp(QMainWindow):
 
     def create_menu_bar(self):
         menubar = self.menuBar()
-        file_menu = menubar.addMenu("File")
+        file_menu = menubar.addMenu("Extension")
 
         exit_action = file_menu.addAction("Exit")
         exit_action.triggered.connect(self.close)
@@ -176,7 +174,7 @@ class CalculatorApp(QMainWindow):
                     if left and right:
                         return op_map[ch], left, right
 
-        raise ValueError("Invalid equation syntax")
+        raise ValueError("Invalid syntax")
 
     def run_ultracalc(self, equation: str) -> float | None:
         op, num1, num2 = self.parse_equation(equation)

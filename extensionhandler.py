@@ -1,23 +1,9 @@
 import json
-import os
-import re
-import shlex
-import shutil
-import subprocess
-import sys
-import tempfile
-import webbrowser
 import zipfile
-from pathlib import Path
+import os
 
-# Same folder the C++ version uses
-ultracalc_cfgdir = Path.home() / "UltraCalc" / "extension"
-# Record of what was installed, lives inside the extension folder
-DB_NAME = "extensions.json"
+ultracalc_cfgdir = os.path.join("~", "config", "ultracalc", "extensions")
 
-
-class ExtensionError(ValueError):
-    pass
 
 
 def _convert_value(value):
@@ -42,12 +28,8 @@ class ManifestNode:
         if not isinstance(data, dict):
             raise ValueError("Manifest data must be a JSON object")
         self._data = {k: _convert_value(v) for k, v in data.items()}
-
     # NOTE: manifest keys named like methods ("items", "keys", "get") only work as manifest["items"]
-    def __getattr__(self, name):
-        # copy and pickle look attributes up before _data exists
-        if name == "_data":
-            raise AttributeError(name)
+    def __getattr__(//self, name):
         try:
             return self._data[name]
         except KeyError:
@@ -97,249 +79,75 @@ class ManifestNode:
         return {k: _to_plain(v) for k, v in self._data.items()}
 
 
-def is_safe_path(path):
-    """True for relative paths that stay inside their folder, on any OS."""
-    path = path.replace("\\", "/")
-    return bool(path) and not path.startswith("/") and ":" not in path and ".." not in path.split("/")
-
-
+# TODO: validate the manifest: name, version and main must be non-empty strings, and main must not be absolute or contain `..`
 class ExtensionManifest(ManifestNode):
-
-    def __init__(self, data):
-        super().__init__(data)
-        for field in ("name", "version", "main"):
-            value = self.get(field)
-            if not isinstance(value, str) or not value.strip():
-                raise ExtensionError(f"Missing or empty required manifest field: '{field}'")
-        if not is_safe_path(self["main"]):
-            raise ExtensionError(f"Unsafe 'main' entry point path: {self['main']}")
+    pass
 
 
 def parse_json(json_file):
     if isinstance(json_file, (str, os.PathLike)):
-        with open(json_file, "rb") as f:
+        with open(json_file, "r", encoding="utf-8") as f:
             data = json.load(f)
     else:
         data = json.load(json_file)
 
     if not isinstance(data, dict):
-        raise ExtensionError("Extension manifest root must be a JSON object")
+        raise ValueError("Extension manifest root must be a JSON object")
 
     return ExtensionManifest(data)
 
 
-def read_db(cfg):
-    try:
-        with open(cfg, "r", encoding="utf-8") as f:
-            config = json.load(f)
-    except FileNotFoundError:
-        return {}
-    except (OSError, ValueError) as exc:
-        raise ExtensionError(f"Can't read {cfg}: {exc}") from exc
-    if not isinstance(config, dict):
-        raise ExtensionError(f"Can't read {cfg}: expected a JSON object")
-    return config
+# TODO: return the result, callers can't use a print. extcfg is unused, and `as cfg` overwrites the parameter
+# TODO: handle a config file that is missing or isn't valid JSON
+def query_extension(exid, cfg, extcfg):
+    with open(cfg, "r", encoding="utf-8") as cfg:
+        config = json.load(cfg)
+    # FIXME: this compares the whole config to exid. Look exid up among the installed extensions instead
+    if config != exid:
+        new_status = True
+    elif config == exid:
+        new_status = False
+
+    # TODO: new_status is just a bool, so this can be a plain if/else
+    if new_status == True:
+        print("Extension not found, continuing")
+    elif new_status == False:
+        print("Extensions pre-existing")
 
 
-def query_extension(exid, cfg):
-    """The saved entry for an extension, or None if it isn't installed."""
-    return read_db(cfg).get(exid)
+# TODO: actually save/remove the entry, this only prints. Also reject unknown actions, and rename id (shadows the builtin)
+def ext_db(ar, id):
+    if ar == "add":
+        print(f"Adding entry for {id}")
+    elif ar == "remove":
+        print(f"Removing entry for {id}")
 
 
-def ext_db(action, exid, cfg, entry=None):
-    """Save ("add") or delete ("remove") the entry for an extension."""
-    config = read_db(cfg)
-    if action == "add":
-        config[exid] = entry
-    elif action == "remove":
-        config.pop(exid, None)
-    else:
-        raise ExtensionError(f"Unknown database action '{action}'")
-    with open(cfg, "w", encoding="utf-8") as f:
-        json.dump(config, f, indent=2)
+# TODO: add list_extensions() and validate_extension() (both are in extensionparser.cpp)
+# TODO: catch FileNotFoundError and zipfile.BadZipFile, a bad path or file crashes right now
+# TODO: return one kind of thing. It's a manifest on success but the int 33 on failure, raising would be cleaner
+# TODO: cfg is unused. Call query_extension/ext_db here once they work
+def install_extension(file, cfg):
+    # FIXME: validate the manifest inside the zip BEFORE extracting, so bad archives never touch the disk
+    # FIXME: extract to a subfolder per extension (sanitized name). They all share one folder now, so each install overwrites
+    # the last manifest.json, and an archive with no manifest passes by using the old one
+    with zipfile.ZipFile(file, "r") as zip_ref:
+        zip_ref.extractall(ultracalc_cfgdir)
 
-
-def validate_extension(file):
-    """Check a .uce without extracting it. Returns its manifest or raises ExtensionError."""
-    try:
-        with zipfile.ZipFile(file) as archive:
-            names = archive.namelist()
-            for name in names:
-                if not is_safe_path(name):
-                    raise ExtensionError(f"Archive contains unsafe path: {name}")
-
-            # At the top, or inside a single folder when someone zipped the folder itself
-            manifests = [n for n in names if n.split("/")[-1] == "manifest.json" and n.count("/") <= 1]
-            if not manifests:
-                raise ExtensionError("Archive is missing required manifest.json")
-            manifest_name = min(manifests, key=lambda n: n.count("/"))
-
-            with archive.open(manifest_name) as f:
-                manifest = parse_json(f)
-
-            root = manifest_name[:-len("manifest.json")]
-            main = root + Path(manifest.main.replace("\\", "/")).as_posix()
-            if main not in names:
-                raise ExtensionError(f"Archive is missing its main file: {manifest.main}")
-            return manifest
-    except ExtensionError:
-        raise
-    except FileNotFoundError:
-        raise ExtensionError(f"File does not exist: {file}") from None
-    except zipfile.BadZipFile:
-        raise ExtensionError(f"Not a valid .uce archive: {file}") from None
-    except ValueError as exc:
-        raise ExtensionError(f"Invalid JSON in manifest: {exc}") from exc
-    # RuntimeError: password protected, NotImplementedError: unknown compression
-    except (OSError, RuntimeError, NotImplementedError) as exc:
-        raise ExtensionError(f"Can't read {file}: {exc}") from exc
-
-
-def read_installed(folder):
-    """(manifest, folder holding it) for one installed extension, or None if it isn't one."""
-    for path in [folder / "manifest.json", *sorted(folder.glob("*/manifest.json"))]:
-        if path.is_file():
-            try:
-                return parse_json(path), path.parent
-            except (OSError, ValueError):
-                return None
-    return None
-
-
-def find_installed(base=None):
-    base = Path(base or ultracalc_cfgdir)
-    if not base.is_dir():
-        return []
-    folders = sorted(p for p in base.iterdir() if p.is_dir() and not p.name.startswith("."))
-    return [found for found in map(read_installed, folders) if found]
-
-
-def list_extensions(base=None):
-    """Manifests of every installed extension."""
-    return [manifest for manifest, _ in find_installed(base)]
-
-
-def folder_name(name):
-    safe = re.sub(r"[^A-Za-z0-9._-]", "", re.sub(r"\s", "_", name)).strip(".")
-    return safe or "unnamed_extension"
-
-
-def install_extension(file, base=None):
-    """Install a .uce into its own folder, replacing an older version. Returns the manifest."""
-    manifest = validate_extension(file)
-    base = Path(base or ultracalc_cfgdir)
-    target = base / folder_name(manifest.name)
-    cfg = base / DB_NAME
-    query_extension(manifest.name, cfg)  # stop here if the database is unreadable
-
-    # Only ever replace the same extension, never some other folder with that name
-    if target.exists():
-        existing = read_installed(target) if target.is_dir() else None
-        if existing is None or existing[0].name != manifest.name:
-            raise ExtensionError(f"{target} already exists and isn't '{manifest.name}', not replacing it")
-
-    try:
-        base.mkdir(parents=True, exist_ok=True)
-        # Extract next to the target first, so a broken archive leaves the old version alone
-        with tempfile.TemporaryDirectory(prefix=".install-", dir=base) as tmp:
-            extracted = Path(tmp) / "new"
-            with zipfile.ZipFile(file) as archive:
-                archive.extractall(extracted)
-            if target.exists():
-                shutil.rmtree(target)
-            extracted.rename(target)
-        ext_db("add", manifest.name, cfg,
-               {"version": manifest.version, "main": manifest.main, "folder": target.name})
-    except (OSError, RuntimeError, NotImplementedError, zipfile.BadZipFile) as exc:
-        raise ExtensionError(f"Could not install {manifest.name}: {exc}") from exc
-    return manifest
-
-
-def start_extension(name, base=None):
-    """Launch an installed extension: .py runs with this Python, .html opens in the browser."""
-    for manifest, folder in find_installed(base):
-        if manifest.name.lower() == name.lower():
-            break
-    else:
-        raise ExtensionError(f"Extension '{name}' is not installed")
-
-    main = (folder / manifest.main.replace("\\", "/")).resolve()
-    if not main.is_file():
-        raise ExtensionError(f"Main file is missing: {main}")
-
-    suffix = main.suffix.lower()
-    if suffix == ".py":
+    files = os.listdir(ultracalc_cfgdir)
+    # TODO: remove debug print
+    print(files)
+    if "manifest.json" in files:
+        print("Config found")
+        manifest_path = os.path.join(ultracalc_cfgdir, "manifest.json")
         try:
-            subprocess.Popen([sys.executable, str(main)], cwd=main.parent, stdin=subprocess.DEVNULL)
-        except OSError as exc:
-            raise ExtensionError(f"Could not start {manifest.name}: {exc}") from exc
-    elif suffix in (".html", ".htm"):
-        if not webbrowser.open(main.as_uri()):
-            raise ExtensionError("Could not open a web browser")
+            manifest = parse_json(manifest_path)
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            print(f"Invalid manifest: {exc}")
+            statcode = 33
+            return statcode
+        return manifest
     else:
-        raise ExtensionError(f"Don't know how to start '{manifest.main}' (expected .py or .html)")
-    return manifest
-
-
-def extension_help():
-    print("Extension commands\n"
-          " ext install <file.uce> [-o <dir>] - Install an ultracalc extension from a .uce\n"
-          " ext list [-d <dir>]               - List installed extensions\n"
-          " ext start <name> [-d <dir>]       - Start an installed extension\n"
-          " ext validate <file.uce>           - Check a .uce without installing it\n"
-          " ext help                          - Show this text\n"
-          "Put quotes around paths that contain spaces.")
-
-
-def split_args(line):
-    """Split a typed line on spaces, keeping "quoted parts" together and backslashes intact."""
-    lexer = shlex.shlex(line, posix=True)
-    lexer.whitespace_split = True
-    lexer.commenters = ""
-    lexer.escape = ""
-    lexer.quotes = '"'
-    try:
-        return list(lexer)
-    except ValueError:
-        raise ExtensionError("Missing closing quote") from None
-
-
-def run_command(args):
-    """Run `ext <args>`. Raises ExtensionError when it fails."""
-    command = args[0].lower() if args else "help"
-    rest = []
-    base = None
-    remaining = iter(args[1:])
-    for arg in remaining:
-        if arg in ("-o", "--output", "-d", "--dir"):
-            folder = next(remaining, None)
-            if not folder:
-                raise ExtensionError(f"{arg} needs a folder")
-            base = Path(folder).expanduser()
-        else:
-            rest.append(arg)
-
-    if command == "help":
-        extension_help()
-    elif command == "list":
-        extensions = list_extensions(base)
-        if not extensions:
-            print("No extensions installed.")
-        for ext in extensions:
-            print(f"{ext.name} v{ext.version} (main: {ext.main})")
-    elif command == "start":
-        if not rest:
-            raise ExtensionError("ext start requires <name>")
-        print(f"Started {start_extension(' '.join(rest), base).name}")
-    elif command in ("install", "load", "validate"):
-        if len(rest) != 1:
-            raise ExtensionError(f"ext {command} requires one <file.uce> (put quotes around paths with spaces)")
-        file = Path(rest[0]).expanduser()
-        if command == "validate":
-            ext = validate_extension(file)
-            print(f"Valid extension: {ext.name} v{ext.version} (main: {ext.main})")
-        else:
-            ext = install_extension(file, base)
-            print(f"Installed extension: {ext.name} (v{ext.version})")
-    else:
-        raise ExtensionError(f"Unknown ext subcommand '{command}'. Type 'ext help' for usage")
+        print("Invalid extension")
+        statcode = 33
+        return statcode

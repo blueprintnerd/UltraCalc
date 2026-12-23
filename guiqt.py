@@ -1,26 +1,25 @@
-import os
-import shutil
-import subprocess
 import sys
+from decimal import Decimal
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout,
-    QLineEdit, QLCDNumber, QPushButton, QHBoxLayout, QLabel
+    QLineEdit, QLCDNumber, QPushButton, QHBoxLayout, QLabel,
+    QFileDialog, QMessageBox
 )
 
+import extensionhandler
+from cli import evaluate
 
-def find_ultracalc_cli() -> str | None:
-    app_dir = os.path.dirname(os.path.abspath(__file__))
-    candidates = [
-        os.path.join(app_dir, "ultracalc-cli"),
-        os.path.join(app_dir, "bin", "ultracalc-cli"),
-        os.path.join(os.path.dirname(app_dir), "bin", "ultracalc-cli"),
-        os.path.join(app_dir, "build", "ultracalc-cli"),
-    ]
-    for path in candidates:
-        if os.path.isfile(path) and os.access(path, os.X_OK):
-            return path
+LCD_DIGITS = 12
 
-    return shutil.which("ultracalc-cli")
+
+def fit_lcd(text: str) -> str:
+    """Round a result until it fits on the LCD. The status label always shows all of it."""
+    precision = LCD_DIGITS
+    while len(text) > LCD_DIGITS and precision > 0:
+        # The LCD has no plus sign
+        text = f"{Decimal(text):.{precision}g}".replace("e+", "e")
+        precision -= 1
+    return text
 
 
 class CalculatorApp(QMainWindow):
@@ -36,12 +35,12 @@ class CalculatorApp(QMainWindow):
         layout.setSpacing(12)
 
         self.lcd = QLCDNumber()
-        self.lcd.setDigitCount(12)
+        self.lcd.setDigitCount(LCD_DIGITS)
         self.lcd.setSegmentStyle(QLCDNumber.SegmentStyle.Flat)
         self.lcd.setFixedHeight(60)
 
         self.input_field = QLineEdit()
-        self.input_field.setPlaceholderText("UltraCalcW")
+        self.input_field.setPlaceholderText("UltraCalc, try 3 + 4")
         self.input_field.returnPressed.connect(self.calculate)
 
         button_layout = QHBoxLayout()
@@ -84,10 +83,47 @@ class CalculatorApp(QMainWindow):
 
     def create_menu_bar(self):
         menubar = self.menuBar()
-        file_menu = menubar.addMenu("Extension")
-
+        file_menu = menubar.addMenu("File")
         exit_action = file_menu.addAction("Exit")
         exit_action.triggered.connect(self.close)
+
+        ext_menu = menubar.addMenu("Extension")
+        install_action = ext_menu.addAction("Install...")
+        install_action.triggered.connect(self.install_extension)
+        list_action = ext_menu.addAction("List")
+        list_action.triggered.connect(self.list_extensions)
+        self.start_menu = ext_menu.addMenu("Start")
+        ext_menu.aboutToShow.connect(self.fill_start_menu)
+
+    def fill_start_menu(self):
+        self.start_menu.clear()
+        extensions = extensionhandler.list_extensions()
+        self.start_menu.setEnabled(bool(extensions))
+        for ext in extensions:
+            action = self.start_menu.addAction(ext.name)
+            action.triggered.connect(lambda checked, name=ext.name: self.start_extension(name))
+
+    def install_extension(self):
+        file, _ = QFileDialog.getOpenFileName(
+            self, "Install extension", "", "UltraCalc extensions (*.uce *.zip)")
+        if not file:
+            return
+        try:
+            ext = extensionhandler.install_extension(file)
+            self.status_label.setText(f"Installed {ext.name} v{ext.version}")
+        except extensionhandler.ExtensionError as e:
+            QMessageBox.warning(self, "Install failed", str(e))
+
+    def list_extensions(self):
+        lines = [f"{ext.name} v{ext.version}" for ext in extensionhandler.list_extensions()]
+        QMessageBox.information(self, "Extensions", "\n".join(lines) or "No extensions installed.")
+
+    def start_extension(self, name):
+        try:
+            extensionhandler.start_extension(name)
+            self.status_label.setText(f"Started {name}")
+        except extensionhandler.ExtensionError as e:
+            QMessageBox.warning(self, "Start failed", str(e))
 
     def on_operator_clicked(self):
         sender = self.sender()
@@ -110,87 +146,12 @@ class CalculatorApp(QMainWindow):
             return
 
         try:
-            result = self.run_ultracalc(equation)
-            if result is not None:
-                if result.is_integer():
-                    formatted = str(int(result))
-                    self.lcd.display(int(result))
-                else:
-                    formatted = f"{result:g}"
-                    self.lcd.display(result)
-                self.status_label.setText(f"Result: {formatted}")
-        except Exception as e:
+            result = evaluate(equation)
+            self.lcd.display(fit_lcd(result))
+            self.status_label.setText(f"Result: {result}")
+        except ValueError as e:
+            self.lcd.display("")
             self.status_label.setText(f"Error: {e}")
-
-    def parse_equation(self, equation: str) -> tuple[str, str, str]:
-        equation_lower = equation.lower()
-
-        if equation_lower.startswith("add "):
-            parts = equation[4:].split(",")
-            if len(parts) == 2:
-                return "add", parts[0].strip(), parts[1].strip()
-        elif equation_lower.startswith("sub "):
-            if " from " in equation_lower:
-                idx = equation_lower.find(" from ")
-                num1 = equation[4:idx].strip()
-                num2 = equation[idx + 6:].strip()
-                return "sub", num2, num1
-            parts = equation[4:].split(",")
-            if len(parts) == 2:
-                return "sub", parts[0].strip(), parts[1].strip()
-        elif equation_lower.startswith("mul "):
-            parts = equation[4:].split(",")
-            if len(parts) == 2:
-                return "mul", parts[0].strip(), parts[1].strip()
-        elif equation_lower.startswith("div "):
-            if " by " in equation_lower:
-                idx = equation_lower.find(" by ")
-                return "div", equation[4:idx].strip(), equation[idx + 4:].strip()
-            parts = equation[4:].split(",")
-            if len(parts) == 2:
-                return "div", parts[0].strip(), parts[1].strip()
-        elif equation_lower.startswith("mod "):
-            if " by " in equation_lower:
-                idx = equation_lower.find(" by ")
-                return "mod", equation[4:idx].strip(), equation[idx + 4:].strip()
-            parts = equation[4:].split(",")
-            if len(parts) == 2:
-                return "mod", parts[0].strip(), parts[1].strip()
-        else:
-            op_map = {
-                "+": "add",
-                "-": "sub",
-                "*": "mul",
-                "x": "mul",
-                "/": "div",
-                "÷": "div",
-                "%": "mod",
-            }
-            for i in range(1, len(equation)):
-                ch = equation[i]
-                if ch in op_map:
-                    left = equation[:i].strip()
-                    right = equation[i + 1:].strip()
-                    if left and right:
-                        return op_map[ch], left, right
-
-        raise ValueError("Invalid syntax")
-
-    def run_ultracalc(self, equation: str) -> float | None:
-        op, num1, num2 = self.parse_equation(equation)
-        cli_bin = find_ultracalc_cli()
-        if not cli_bin:
-            raise RuntimeError("ultracalc-cli binary not found")
-
-        cmd = [cli_bin, "--calcapi", op, num1, num2]
-        proc = subprocess.run(cmd, capture_output=True, text=True)
-
-        if proc.returncode != 0:
-            err_msg = proc.stderr.strip() or proc.stdout.strip() or f"Exit code {proc.returncode}"
-            raise RuntimeError(err_msg)
-
-        output = proc.stdout.strip()
-        return float(output)
 
 
 def main():

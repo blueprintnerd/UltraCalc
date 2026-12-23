@@ -24,10 +24,11 @@ def mul(a, b):
 def div(a, b):
     if b == 0:
         raise ValueError("Division by zero")
-    # Keep whole results exact, a / b would lose digits on big ints
     if isinstance(a, int) and isinstance(b, int) and a % b == 0:
         return a // b
     return a / b
+
+# TODO: add 3 digit number suport 
 
 
 def mod(a, b):
@@ -45,7 +46,6 @@ SYMBOLS = {"+": "add", "-": "sub", "*": "mul", "x": "mul", "/": "div", "÷": "di
 
 
 def parse_number(text):
-    """Whole numbers become int, decimals become float."""
     text = text.strip()
     if not re.fullmatch(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)", text):
         raise ValueError(f"Invalid number '{text}'")
@@ -78,7 +78,6 @@ def calculate(op, operands):
 
 
 def evaluate(text):
-    """Evaluate `add 3, 4`, `sub 12 from 32`, `div 8 by 2` or `3 + 4`. guiqt.py uses this too."""
     text = text.strip().lower()
     words = text.replace(",", " ").split()
     if not words:
@@ -145,7 +144,6 @@ def repl():
 
 
 def main():
-    # Extension names can hold characters the console can't print
     sys.stdout.reconfigure(errors="replace")
 
     parser = argparse.ArgumentParser(

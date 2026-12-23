@@ -1,0 +1,15 @@
+{
+  "name": "John",
+  "age": 30,
+  "city": "New York",
+  "history": [
+    {
+      "equation": "mul 1, 2",
+      "result": 2
+    },
+    {
+      "equation": "mul 1, 2",
+      "result": 2
+    }
+  ]
+}

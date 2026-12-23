@@ -33,6 +33,7 @@ class ManifestNode:
         try:
             return self._data[name]
         except KeyError:
+            
             raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'") from None
 
     def __getitem__(self, key):

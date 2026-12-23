@@ -158,6 +158,7 @@
         <button onclick="resetLayout()">Reset</button>
         <button onclick="openSpecModal()">View JSON</button>
         <button onclick="packageExtension()">Export .uce</button>
+        <button onclick="window.alert('Not implemented')">Import .uce</button>
         <label><input type="radio" name="mode" id="mode-design" onchange="setMode('design')" checked> Edit</label>
         <label><input type="radio" name="mode" id="mode-preview" onchange="setMode('preview')"> Test</label>
     </div>
@@ -199,6 +200,8 @@
 
     <aside>
         <fieldset>
+            
+            <!--TODO, hide border when button isn't selected, also I need add parenthesis multiplication, when usin ghte LCI-->
             <legend id="inspector-title">Nothing selected</legend>
             <div id="no-selection"></div>
             <div id="inspector-fields" hidden>
@@ -207,28 +210,28 @@
                     <select id="el-action">
                         <optgroup label="Digits">
                             <option value="0">Zero</option>
-                            <option value="1">Digit 1</option>
-                            <option value="2">Digit 2</option>
-                            <option value="3">Digit 3</option>
-                            <option value="4">Digit 4</option>
-                            <option value="5">Digit 5</option>
-                            <option value="6">Digit 6</option>
-                            <option value="7">Digit 7</option>
-                            <option value="8">Digit 8</option>
-                            <option value="9">Digit 9</option>
-                            <option value=".">Decimal (.)</option>
+                            <option value="1">One</option>
+                            <option value="2">Two</option>
+                            <option value="3">Three</option>
+                            <option value="4">Four</option>
+                            <option value="5">Five</option>
+                            <option value="6">Six</option>
+                            <option value="7">Sevens</option>
+                            <option value="8">Eight</option>
+                            <option value="9">Nine</option>
+                            <option value=".">Decimal</option>
                         </optgroup>
                         <optgroup label="Operators">
-                            <option value="+">Add (+)</option>
-                            <option value="-">Subtract (-)</option>
-                            <option value="*">Multiply (*)</option>
-                            <option value="/">Divide (/)</option>
-                            <option value="%">Modulo (%)</option>
+                            <option value="+">Add</option>
+                            <option value="-">Subtract</option>
+                            <option value="*">Multiply</option>
+                            <option value="/">Divide</option>
+                            <option value="%">Modulo</option>
                         </optgroup>
                         <optgroup label="Controls">
-                            <option value="=">Equals (=)</option>
-                            <option value="C">Clear (C)</option>
-                            <option value="DEL">Backspace (DEL)</option>
+                            <option value="=">Equals</option>
+                            <option value="C">Clear</option>
+                            <option value="DEL">Backspaces</option>
                         </optgroup>
                     </select>
                 </label>
@@ -247,7 +250,6 @@
 
     <div id="statusbar">
         <span id="dim-badge"></span>
-        <span>Arrow keys: move &nbsp; Shift+arrow: move 1px &nbsp; Del: delete button</span>
     </div>
 
     <dialog id="spec-modal">
@@ -261,7 +263,7 @@
         const DEFAULT_BG = '#ededeb';
         let mode = 'design';
         let selectedId = null;
-        let customFont = null; // { filename: string, bytes: Uint8Array, family: string }
+        let customFont = null;
         let calcExpr = '';
 
         const state = {
@@ -814,7 +816,7 @@
                     bytes,
                     family
                 };
-                document.getElementById('ttf-info').textContent = `Loaded: ${customFont.filename} (${(bytes.length / 1024).toFixed(1)} KB)`;
+                document.getElementById('ttf-info').textContent = `Loaded: ${customFont.filename}`;
                 document.getElementById('btn-clear-ttf').hidden = false;
                 renderCanvas();
             } catch (err) {

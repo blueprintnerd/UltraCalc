@@ -33,7 +33,7 @@ class ManifestNode:
         try:
             return self._data[name]
         except KeyError:
-            
+
             raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'") from None
 
     def __getitem__(self, key):
@@ -80,7 +80,6 @@ class ManifestNode:
         return {k: _to_plain(v) for k, v in self._data.items()}
 
 
-# TODO: validate the manifest: name, version and main must be non-empty strings, and main must not be absolute or contain `..`
 class ExtensionManifest(ManifestNode):
     pass
 

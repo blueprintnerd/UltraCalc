@@ -3,8 +3,7 @@
 
 ### Architecture
 + The GUI creator is written in HTML
-+ The extensions are parsed and the calculator backends and CLIs are C++
-
++ The backend is written in Python
 ### Building A GUI extension 
 1. Open uigen.html
 2. Work on your GUI and export it as a .uce

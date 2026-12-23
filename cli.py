@@ -2,6 +2,7 @@ import sys
 import functools
 import argparse
 import math
+import history
 import re
 
 import extensionhandler
@@ -10,15 +11,16 @@ VERSION = "0.5.0"
 
 
 def add(a, b):
-    return a + b
-
-
+    answer = a + b
+    history.save_to_history(answer)
+    return answer
 def sub(a, b):
-    return a - b
-
-
+    answer = a - b
+    history.save_to_history(answer)
+    return answer
 def mul(a, b):
-    return a * b
+    answer = a * b
+    history.save_to_history(answer)
 
 
 def div(a, b):
@@ -92,7 +94,6 @@ def evaluate(text):
                 operands = [operands[0], operands[2]]
         return calculate(op, operands)
 
-    # Start at 1 so a leading minus belongs to the first number
     for i in range(1, len(text)):
         if text[i] in SYMBOLS:
             return calculate(text[i], [text[:i], text[i + 1:]])

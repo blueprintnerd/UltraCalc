@@ -95,14 +95,6 @@ int execute_operation(const std::string& op, int a, int b) {
     return 1;
 }
 
-void print_ext_help() {
-    std::cout << "Extension commands:\n"
-              << "  ext install <file.uce> [-o <dir>]   Install a .uce extension\n"
-              << "  ext validate <file.uce>             Validate a .uce extension\n"
-              << "  ext list [-d <dir>]                 List installed extensions\n"
-              << "  ext help                            Show this help\n";
-}
-
 int handle_ext_args(const std::vector<std::string>& args) {
     if (args.empty() || to_lower(args[0]) == "help") {
         print_ext_help();
@@ -170,22 +162,6 @@ int handle_ext_args(const std::vector<std::string>& args) {
     return 1;
 }
 
-void print_help() {
-    std::cout << "UltraCalc CLI\n"
-              << "Natural language commands:\n"
-              << "  add <num1>, <num2>\n"
-              << "  sub <num1> from <num2>   (computes num2 - num1)\n"
-              << "  sub <num1>, <num2>       (computes num1 - num2)\n"
-              << "  mul <num1>, <num2>\n"
-              << "  div <num1> by <num2>\n"
-              << "  mod <num1> by <num2>\n"
-              << "Operator syntax:\n"
-              << "  <num1> + <num2> | <num1> - <num2> | <num1> * <num2> | <num1> / <num2> | <num1> % <num2>\n"
-              << "Extension commands:\n"
-              << "  ext install <file.uce> [-o <dir>] | ext validate <file.uce> | ext list\n"
-              << "Other commands:\n"
-              << "  help | exit | quit\n";
-}
 
 } // namespace
 

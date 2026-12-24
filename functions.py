@@ -1,8 +1,3 @@
-"""Functions for converting files to dictionaries and back.
-
-Paths are relative to the folder you're working in, so json_to_dict("prices.json") just works.
-Every function raises ValueError with a readable message when something is wrong.
-"""
 import csv
 import io
 import json
@@ -54,7 +49,7 @@ def dicts_to_csv(rows, file):
         # csv_to_dicts puts values that have no column under None
         raise ValueError("Can't save as CSV: a row has more values than there are columns")
 
-    # Convert first, so bad data can't leave a half-written file behind
+
     text = io.StringIO()
     writer = csv.DictWriter(text, columns)
     writer.writeheader()
@@ -65,3 +60,4 @@ def dicts_to_csv(rows, file):
             f.write(text.getvalue())
     except OSError as exc:
         raise ValueError(f"Can't write {file}: {exc.strerror}") from exc
+

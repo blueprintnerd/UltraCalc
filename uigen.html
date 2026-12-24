@@ -74,7 +74,7 @@
             display: flex;
             padding: 20px;
             overflow: auto;
-            background: #aaa;
+            background: #d6d6d6;
         }
 
         #canvas-wrapper {
@@ -798,7 +798,7 @@
             if (dispNode) dispNode.textContent = calcExpr || '0';
         }
 
-        // --- TTF Font Loading ---
+        
         const ttfInput = document.getElementById('ttf-input');
         const ttfDropzone = document.getElementById('ttf-dropzone');
 
@@ -1338,7 +1338,6 @@ if __name__ == "__main__":
         window.addEventListener('resize', updateDeviceGate);
         window.addEventListener('orientationchange', updateDeviceGate);
 
-        // --- Init ---
         state.elements = createDefaultElements();
         renderCanvas();
         renderInspector();

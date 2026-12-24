@@ -1,24 +1,32 @@
+import json
 import os
+from pathlib import Path
 
 import functions
 
-HISTORY_FILE = "history.json"
+# In the home folder, so it's the same file wherever UltraCalc is started from
+HISTORY_FILE = Path.home() / "UltraCalc" / "history.json"
+MAX_ENTRIES = 1000
 
-def read_off_history
+
+def read_off_history():
+    if not os.path.exists(HISTORY_FILE):
+        return []
+    entries = functions.json_to_dict(HISTORY_FILE).get("history", [])
+    if not isinstance(entries, list):
+        raise ValueError(f"{HISTORY_FILE} is damaged: 'history' must be a list")
+    return entries
+
 
 def save_to_history(result):
-    if os.path.exists(HISTORY_FILE):
-        data = functions.json_to_dict(HISTORY_FILE)
-    else:
-        data = {}
-        data.setdefault("history", []).append({"result": result})
-        functions.dict_to_json(data, HISTORY_FILE)
-
-
-def main():
-    save_to_history(mockult)
-    mockult = 1
+    entries = read_off_history()
+    entries.append({"result": result})
+    try:
+        os.makedirs(os.path.dirname(HISTORY_FILE), exist_ok=True)
+    except OSError as exc:
+        raise ValueError(f"Can't create the history folder: {exc.strerror}") from exc
+    functions.dict_to_json({"history": entries[-MAX_ENTRIES:]}, HISTORY_FILE)
 
 
 if __name__ == "__main__":
-    main()
+    print(json.dumps(read_off_history(), indent=2))

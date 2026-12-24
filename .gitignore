@@ -1,3 +1,12 @@
 goals.md
 ship.md
 clang+llvm*
+
+# Build output
+*.exe
+dist/
+build/
+
+# Python
+__pycache__/
+.venv/

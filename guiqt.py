@@ -13,7 +13,6 @@ LCD_DIGITS = 12
 
 
 def fit_lcd(text: str) -> str:
-    """Round a result until it fits on the LCD. The status label always shows all of it."""
     precision = LCD_DIGITS
     while len(text) > LCD_DIGITS and precision > 0:
         # The LCD has no plus sign
@@ -155,6 +154,10 @@ class CalculatorApp(QMainWindow):
 
 
 def main():
+    if sys.argv[1:2] == [extensionhandler.RUN_FLAG] and len(sys.argv) == 3:
+        extensionhandler.run_script(sys.argv[2])
+        return
+
     app = QApplication(sys.argv)
     window = CalculatorApp()
     window.show()
